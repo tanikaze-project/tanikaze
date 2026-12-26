@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compiles a C++ project for x64 with nanoha instead of cl.exe. Add it to the project as a property
+     sheet: View > Other Windows > Property Manager > Add Existing Property Sheet. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <TanikazeDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</TanikazeDir>
+    <CLToolExe>nanoha.exe</CLToolExe>
+    <CLToolPath>$(TanikazeDir)bin</CLToolPath>
+    <LibraryPath>$(TanikazeDir)lib\clang\@LLVM_VERSION_MAJOR@\lib\windows;$(LibraryPath)</LibraryPath>
+  </PropertyGroup>
+
+  <Target Name="TanikazeClCompile" BeforeTargets="ClCompile">
+    <Error Condition="'$(Platform)' != 'x64'" Text="Tanikaze compiles for x64 only, not for $(Platform)." />
+    <ItemGroup>
+      <ClCompile>
+        <!-- MSBuild looks for the .pdb that cl.exe writes with /Zi and /ZI, and compiles everything again
+             where there is none. With /Z7 the linker makes the same .pdb of the program. -->
+        <DebugInformationFormat Condition="'%(ClCompile.DebugInformationFormat)' == 'ProgramDatabase' or '%(ClCompile.DebugInformationFormat)' == 'EditAndContinue'">OldStyle</DebugInformationFormat>
+        <!-- With /external:W nanoha warns about the code of Visual Studio's own headers. -->
+        <ExternalWarningLevel></ExternalWarningLevel>
+        <!-- nanoha warns that it does not use these. -->
+        <MinimalRebuild></MinimalRebuild>
+        <MultiProcessorCompilation></MultiProcessorCompilation>
+        <WholeProgramOptimization></WholeProgramOptimization>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="TanikazeCopyRuntime" AfterTargets="Link">
+    <Copy SourceFiles="$(TanikazeDir)bin\@OTOHA_NAME@.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

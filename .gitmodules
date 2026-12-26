@@ -1,0 +1,6 @@
+[submodule "nanoha"]
+	path = nanoha
+	url = https://github.com/tanikaze-project/nanoha
+[submodule "otoha"]
+	path = otoha
+	url = https://github.com/tanikaze-project/otoha

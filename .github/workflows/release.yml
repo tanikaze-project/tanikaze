@@ -1,0 +1,70 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - name: Keep line ends
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check the tag against the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(sed -n 's/^project(tanikaze VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but CMakeLists.txt has version $version."
+            exit 1
+          fi
+
+      - name: Build
+        shell: cmd
+        run: |
+          set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
+          for /f "delims=" %%i in ('vswhere -latest -find VC\Auxiliary\Build\vcvars64.bat') do call "%%i" || exit /b 1
+          set "PATH=%VCINSTALLDIR%Tools\Llvm\x64\bin;%PATH%"
+          "%ProgramFiles%\Git\bin\bash.exe" release.sh -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            build/release/*.zip
+            build/release/*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Tanikaze ${GITHUB_REF_NAME#v}" --notes "" *.zip *.zip.sha256

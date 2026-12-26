@@ -1,0 +1,17 @@
+# Compiles C and C++ with nanoha. In an x64 developer prompt:
+#   cmake -G Ninja --toolchain C:\tanikaze\cmake\nanoha.cmake ...
+if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+  # It would compile with cl.exe without a word.
+  message(FATAL_ERROR "The generator ${CMAKE_GENERATOR} does not take the compiler from a toolchain file. "
+                      "Use Ninja, or add msbuild/nanoha.props to the project in Visual Studio.")
+endif()
+
+get_filename_component(_tanikaze "${CMAKE_CURRENT_LIST_DIR}" DIRECTORY)
+set(CMAKE_C_COMPILER "${_tanikaze}/bin/nanoha.exe")
+set(CMAKE_CXX_COMPILER "${_tanikaze}/bin/nanoha.exe")
+
+# CMake calls the linker itself, so nanoha cannot tell it where otoha.lib is.
+link_directories("${_tanikaze}/lib/clang/@LLVM_VERSION_MAJOR@/lib/windows")
+
+# clang-scan-deps does not know that nanoha takes the options of clang-cl.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
